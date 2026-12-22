@@ -28,11 +28,12 @@ jobs:
       - name: Build & Package Windows (.msi / .exe)
         run: .\gradlew.bat :app:packageMsi :app:packageExe --no-daemon
 
-      - name: Upload ke GitHub Releases (Langsung .exe & .msi tanpa zip)
+      - name: Upload ke GitHub Releases (Release Baru Otomatis)
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: latest-windows
-          name: NOCTY Desktop Windows (Latest Build)
+          tag_name: v1.0.${{ github.run_number }}
+          name: NOCTY v1.0.${{ github.run_number }}
+          generate_release_notes: true
           make_latest: "true"
           files: |
             app/build/compose/binaries/main/msi/*.msi
