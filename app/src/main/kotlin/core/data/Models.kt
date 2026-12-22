@@ -11,7 +11,8 @@ data class Track(
     val coverUrl: String = "",
     val durationSec: Int = 0,
     val previewUrl: String = "",
-    val sourceUrl: String = ""
+    val sourceUrl: String = "",
+    val videoId: String = ""
 )
 
 @Serializable

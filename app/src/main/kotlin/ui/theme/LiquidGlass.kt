@@ -4,15 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
-import org.jetbrains.skia.RuntimeEffect
-import org.jetbrains.skia.RuntimeShaderBuilder
 
 data class LiquidGlassSpec(
     val tint: Color = Color(0xCC0E0F16),
@@ -67,51 +63,10 @@ private val liquidSkSl = """
     }
 """.trimIndent()
 
-@Composable
-fun rememberLiquidEffect(): RuntimeEffect? =
-    remember {
-        runCatching { RuntimeEffect.makeForShader(liquidSkSl) }.getOrNull()
-    }
-
 fun Modifier.liquidGlass(
     shape: Shape = RoundedCornerShape(24.dp),
     spec: LiquidGlassSpec = LiquidGlassSpec()
 ): Modifier = this
     .clip(shape)
     .background(spec.tint)
-    .drawWithCache {
-        val effect = runCatching { RuntimeEffect.makeForShader(liquidSkSl) }.getOrNull()
-        onDrawWithContent {
-            drawContent()
-            if (effect != null) {
-                runCatching {
-                    val canvasOwner = drawContext.canvas
-                    val native = (
-                        canvasOwner.javaClass.methods
-                            .firstOrNull { it.name.contains("skia", ignoreCase = true) && it.parameterCount == 0 }
-                            ?.invoke(canvasOwner)
-                            ?: canvasOwner.javaClass.methods
-                                .firstOrNull { it.name.contains("native", ignoreCase = true) && it.parameterCount == 0 }
-                                ?.invoke(canvasOwner)
-                            ?: canvasOwner.javaClass.methods
-                                .firstOrNull { it.name.contains("nativeCanvas", ignoreCase = true) }
-                                ?.invoke(canvasOwner)
-                    ) as? org.jetbrains.skia.Canvas
-                    if (native == null) throw IllegalStateException("No Skia canvas bridge")
-                    val builder = RuntimeShaderBuilder(effect)
-                    builder.uniform("resolution", size.width, size.height)
-                    builder.uniform("refraction", spec.refraction)
-                    builder.uniform("aberration", spec.aberration)
-                    builder.uniform("tint", spec.tint.red, spec.tint.green, spec.tint.blue, spec.tint.alpha)
-                    val skiaShader = builder.makeShader(null)
-                    val paint = org.jetbrains.skia.Paint().apply { shader = skiaShader }
-                    native.drawRect(org.jetbrains.skia.Rect.makeXYWH(0f, 0f, size.width, size.height), paint)
-                }.onFailure {
-                    drawRect(Color.White.copy(alpha = 0.035f))
-                }
-            } else {
-                drawRect(Color.White.copy(alpha = 0.035f))
-            }
-        }
-    }
-    .border(1.dp, Color.White.copy(alpha = 0.25f), shape)
+    .border(1.dp, Color(0x28FFFFFF), shape)

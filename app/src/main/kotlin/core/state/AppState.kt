@@ -12,6 +12,7 @@ import core.data.NoctySettings
 import core.data.Track
 import core.data.LyricLine
 import core.data.RealCatalogRepository
+import core.data.YouTubeAudioResolver
 
 class AppState {
     var settings by mutableStateOf(NoctySettings())
@@ -20,6 +21,8 @@ class AppState {
     var positionMs by mutableStateOf(0L)
     var durationMs by mutableStateOf(0L)
     var isBuffering by mutableStateOf(false)
+    var isResolvingStream by mutableStateOf(false)
+    var playbackError by mutableStateOf<String?>(null)
     var lyrics by mutableStateOf(listOf<LyricLine>())
     var activeLyricIndex by mutableStateOf(-1)
 
@@ -32,6 +35,7 @@ class AppState {
 
     val audioEngine = JavaFxAudioEngine(CoroutineScope(Dispatchers.Default))
     val catalogRepository = RealCatalogRepository()
+    private val youtubeAudioResolver = YouTubeAudioResolver()
     private val scope = CoroutineScope(Dispatchers.Default)
 
     init {
@@ -39,6 +43,7 @@ class AppState {
         scope.launch { audioEngine.durationMs.collectLatest { durationMs = it } }
         scope.launch { audioEngine.isPlaying.collectLatest { isPlaying = it } }
         scope.launch { audioEngine.isBuffering.collectLatest { isBuffering = it } }
+        scope.launch { audioEngine.errorMessage.collectLatest { playbackError = it } }
         scope.launch {
             while (true) {
                 kotlinx.coroutines.delay(80)
@@ -83,8 +88,20 @@ class AppState {
 
     fun playTrack(track: Track) {
         activeTrack = track
-        val duration = (track.durationSec.takeIf { it > 0 } ?: 180) * 1000L
-        audioEngine.play(track.sourceUrl.ifBlank { track.previewUrl }.ifBlank { null }, duration)
+        playbackError = null
+        scope.launch {
+            isResolvingStream = true
+            val resolved = runCatching { youtubeAudioResolver.resolve(track) }.getOrElse { error ->
+                playbackError = error.message ?: "Unable to resolve full-song audio"
+                isResolvingStream = false
+                null
+            }
+            if (resolved != null) {
+                val duration = (track.durationSec.takeIf { it > 0 } ?: 180) * 1000L
+                audioEngine.play(resolved.url, duration)
+                isResolvingStream = false
+            }
+        }
     }
 
     fun togglePlay() {

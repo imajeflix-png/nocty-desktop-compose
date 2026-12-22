@@ -87,8 +87,6 @@ fun DesktopShell(appState: AppState) {
             realTracks = found
             if (found.isNotEmpty()) {
                 appState.replaceQueue(found)
-                appState.playTrack(found.first())
-                appState.lyrics = runCatching { appState.catalogRepository.fetchLyrics(found.first()) }.getOrDefault(emptyList())
             }
         }
     }
@@ -133,11 +131,18 @@ private fun Sidebar(appState: AppState, onSettings: () -> Unit) {
         NavItem(Icons.Default.Search, "Search", false)
         NavItem(Icons.Default.LibraryMusic, "Library", false)
         Spacer(Modifier.height(16.dp))
-        Text("Playlists", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Playlists", color = Color(0xFFA1A1AA), fontSize = 11.sp)
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = {}, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.Default.Add, "Tambah playlist", tint = Color.White, modifier = Modifier.size(17.dp))
+            }
+        }
         Spacer(Modifier.height(6.dp))
-        PlaylistRow(Icons.Default.Favorite, "Liked Songs")
-        PlaylistRow(Icons.Default.PlayArrow, "Indie Indonesia")
-        PlaylistRow(Icons.Default.Lyrics, "Sore & Senja")
+        val playlistCover = appState.queue.firstOrNull()?.coverUrl.orEmpty()
+        PlaylistRow(playlistCover, "Liked Songs")
+        PlaylistRow(appState.queue.getOrNull(1)?.coverUrl.orEmpty(), "Indie Indonesia")
+        PlaylistRow(appState.queue.getOrNull(2)?.coverUrl.orEmpty(), "Sore & Senja")
         Spacer(Modifier.weight(1f))
         Row(
             Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp))
@@ -151,7 +156,7 @@ private fun Sidebar(appState: AppState, onSettings: () -> Unit) {
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
                 Text("Pendengar NO...", color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("Akun & Follow", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+                Text("Akun & Follow", color = Color(0xFFA1A1AA), fontSize = 10.sp)
             }
             IconButton(onClick = onSettings, modifier = Modifier.size(30.dp)) {
                 Icon(Icons.Default.Settings, "Pengaturan", tint = Color.White, modifier = Modifier.size(17.dp))
@@ -168,18 +173,18 @@ private fun NavItem(icon: androidx.compose.ui.graphics.vector.ImageVector, label
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(icon, null, tint = if (active) Color.White else Color.White.copy(alpha = 0.68f), modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = if (active) Color.White else Color(0xFFA1A1AA), modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(10.dp))
-        Text(label, color = if (active) Color.White else Color.White.copy(alpha = 0.68f), fontSize = 13.sp)
+        Text(label, color = if (active) Color.White else Color(0xFFA1A1AA), fontSize = 13.sp)
     }
 }
 
 @Composable
-private fun PlaylistRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String) {
-    Row(Modifier.fillMaxWidth().height(32.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Color.White.copy(alpha = 0.62f), modifier = Modifier.size(15.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(label, color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
+private fun PlaylistRow(coverUrl: String, label: String) {
+    Row(Modifier.fillMaxWidth().height(38.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        RemoteCover(coverUrl, Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
+        Spacer(Modifier.width(10.dp))
+        Text(label, color = Color(0xFFA1A1AA), fontSize = 12.sp)
     }
 }
 
@@ -197,9 +202,9 @@ private fun RowScope.CenterFeed(appState: AppState, tracks: List<Track>, onOpenL
                     .padding(horizontal = 13.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.Default.Search, null, tint = Color.White.copy(alpha = 0.62f), modifier = Modifier.size(17.dp))
+                Icon(Icons.Default.Search, null, tint = Color(0xFFA1A1AA), modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Cari lagu, artis, atau album...", color = Color.White.copy(alpha = 0.48f), fontSize = 12.sp)
+                Text("Cari lagu, artis, atau album...", color = Color(0xFFA1A1AA), fontSize = 12.sp)
             }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -207,7 +212,7 @@ private fun RowScope.CenterFeed(appState: AppState, tracks: List<Track>, onOpenL
                 Box(
                     Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.055f))
                         .border(1.dp, Color(0x1EFFFFFF), CircleShape).padding(horizontal = 15.dp, vertical = 8.dp)
-                ) { Text(mood, color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp) }
+                ) { Text(mood, color = Color.White, fontSize = 11.sp) }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 104.dp)) {
@@ -253,7 +258,7 @@ private fun TrackCard(track: Track, active: Boolean, onClick: () -> Unit) {
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(track.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(track.artist, color = Color.White.copy(alpha = 0.54f), fontSize = 10.sp)
+            Text(track.artist, color = Color(0xFFA1A1AA), fontSize = 10.sp)
         }
     }
 }
@@ -264,7 +269,7 @@ private fun AlbumCard(album: DemoAlbum) {
         RemoteCover(album.coverUrl, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(15.dp)))
         Spacer(Modifier.height(6.dp))
         Text(album.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text("${album.artist} • ${album.year}", color = Color.White.copy(alpha = 0.52f), fontSize = 10.sp)
+        Text("${album.artist} • ${album.year}", color = Color(0xFFA1A1AA), fontSize = 10.sp)
     }
 }
 
@@ -292,7 +297,7 @@ private fun RightPanel(appState: AppState, onClose: () -> Unit, onOpenLyrics: ()
             Text("Sedang Diputar", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Spacer(Modifier.weight(1f))
             IconButton(onClick = onClose, modifier = Modifier.size(28.dp)) {
-                Text("×", color = Color.White.copy(alpha = 0.75f), fontSize = 19.sp)
+                Text("×", color = Color.White, fontSize = 19.sp)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -301,7 +306,7 @@ private fun RightPanel(appState: AppState, onClose: () -> Unit, onOpenLyrics: ()
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(appState.activeTrack?.title ?: "Belum ada lagu", color = Color.White, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(appState.activeTrack?.artist ?: "", color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)
+                Text(appState.activeTrack?.artist ?: "", color = Color(0xFFA1A1AA), fontSize = 11.sp)
             }
             Icon(Icons.Default.FavoriteBorder, null, tint = Color.White)
         }
@@ -313,10 +318,10 @@ private fun RightPanel(appState: AppState, onClose: () -> Unit, onOpenLyrics: ()
         Text("Cuplikan Lirik", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
         Spacer(Modifier.height(5.dp))
         Box(Modifier.fillMaxWidth().height(105.dp).clip(RoundedCornerShape(14.dp)).background(Color.White.copy(alpha = 0.045f)).padding(10.dp)) {
-            Text(appState.lyrics.getOrNull(appState.activeLyricIndex)?.text ?: "Lirik belum tersedia", color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp)
+            Text(appState.lyrics.getOrNull(appState.activeLyricIndex)?.text ?: "Lirik belum tersedia", color = Color.White, fontSize = 12.sp)
         }
         Box(Modifier.fillMaxWidth().padding(top = 5.dp).clickable(onClick = onOpenLyrics), contentAlignment = Alignment.CenterEnd) {
-            Text("Layar Penuh", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
+            Text("Layar Penuh", color = Color(0xFFA1A1AA), fontSize = 11.sp)
         }
         Spacer(Modifier.height(8.dp))
         Text("Next in Queue", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
@@ -330,7 +335,7 @@ private fun RightPanel(appState: AppState, onClose: () -> Unit, onOpenLyrics: ()
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(track.title, color = Color.White, fontSize = 11.sp, maxLines = 1)
-                    Text(track.artist, color = Color.White.copy(alpha = 0.52f), fontSize = 9.sp)
+                    Text(track.artist, color = Color(0xFFA1A1AA), fontSize = 9.sp)
                 }
             }
         }
@@ -343,9 +348,9 @@ private fun FloatingPlayer(appState: AppState, rightPanelOpen: Boolean, onToggle
     val position = if (appState.durationMs > 0) appState.positionMs.toFloat() / appState.durationMs.toFloat() else 0f
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         Row(
-            Modifier.width(780.dp).height(72.dp).padding(bottom = 6.dp).clip(RoundedCornerShape(22.dp))
-                .liquidGlass(RoundedCornerShape(22.dp), LiquidGlassSpec(tint = Color(0xE517171D)))
-                .border(1.dp, Color(0x40FFFFFF), RoundedCornerShape(22.dp))
+            Modifier.width(780.dp).height(64.dp).padding(bottom = 6.dp).clip(RoundedCornerShape(28.dp))
+                .background(Color(0xE614141A))
+                .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(28.dp))
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -353,28 +358,35 @@ private fun FloatingPlayer(appState: AppState, rightPanelOpen: Boolean, onToggle
             Spacer(Modifier.width(9.dp))
             Column(Modifier.width(160.dp)) {
                 Text(appState.activeTrack?.title ?: "Belum ada lagu", color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(appState.activeTrack?.artist ?: "", color = Color.White.copy(alpha = 0.55f), fontSize = 10.sp)
+                Text(
+                    if (appState.isResolvingStream) "Resolving full-song audio..."
+                    else appState.playbackError ?: appState.activeTrack?.artist.orEmpty(),
+                    color = if (appState.playbackError != null) Color(0xFFFF8A80) else Color(0xFFA1A1AA),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
             IconButton(onClick = {}) { Icon(Icons.Default.FavoriteBorder, null, tint = Color.White) }
             Spacer(Modifier.weight(1f))
-            IconButton(onClick = { appState.setShuffle(!appState.shuffleEnabled) }) { Icon(Icons.Default.Shuffle, null, tint = if (appState.shuffleEnabled) Color.White else Color.White.copy(alpha = 0.65f)) }
+            IconButton(onClick = { appState.setShuffle(!appState.shuffleEnabled) }) { Icon(Icons.Default.Shuffle, null, tint = if (appState.shuffleEnabled) Color.White else Color(0xFFA1A1AA)) }
             IconButton(onClick = { appState.previous() }) { Icon(Icons.Default.SkipPrevious, null, tint = Color.White) }
             IconButton(onClick = { appState.togglePlay() }, modifier = Modifier.size(42.dp).background(Color.White, CircleShape)) {
                 Icon(if (appState.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Color.Black)
             }
             IconButton(onClick = { appState.next() }) { Icon(Icons.Default.SkipNext, null, tint = Color.White) }
-            IconButton(onClick = { appState.cycleRepeatMode() }) { Icon(Icons.Default.Repeat, null, tint = if (appState.repeatMode.name == "OFF") Color.White.copy(alpha = 0.65f) else Color.White) }
+            IconButton(onClick = { appState.cycleRepeatMode() }) { Icon(Icons.Default.Repeat, null, tint = if (appState.repeatMode.name == "OFF") Color(0xFFA1A1AA) else Color.White) }
             Spacer(Modifier.width(8.dp))
             Column(Modifier.width(150.dp)) {
                 Slider(position, { appState.seek((it * appState.durationMs).toLong()) }, modifier = Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(formatTime(appState.positionMs), color = Color.White.copy(alpha = 0.55f), fontSize = 9.sp)
-                    Text(formatTime(appState.durationMs), color = Color.White.copy(alpha = 0.55f), fontSize = 9.sp)
+                    Text(formatTime(appState.positionMs), color = Color(0xFFA1A1AA), fontSize = 9.sp)
+                    Text(formatTime(appState.durationMs), color = Color(0xFFA1A1AA), fontSize = 9.sp)
                 }
             }
             Spacer(Modifier.width(8.dp))
             IconButton(onClick = onOpenLyrics) { Icon(Icons.Default.Lyrics, null, tint = Color.White) }
-            IconButton(onClick = onToggleRight) { Icon(Icons.Default.QueueMusic, null, tint = if (rightPanelOpen) Color.White else Color.White.copy(alpha = 0.6f)) }
+            IconButton(onClick = onToggleRight) { Icon(Icons.Default.QueueMusic, null, tint = if (rightPanelOpen) Color.White else Color(0xFFA1A1AA)) }
             Icon(Icons.Default.VolumeUp, null, tint = Color.White, modifier = Modifier.size(18.dp))
             Slider(volume, { volume = it; appState.setVolume(it) }, modifier = Modifier.width(70.dp).height(18.dp))
         }

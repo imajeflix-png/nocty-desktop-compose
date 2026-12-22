@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CropSquare
@@ -40,7 +41,13 @@ fun CustomTitleBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text("NOCTY", color = Color.White.copy(alpha = 0.72f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(22.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                Text("N", color = Color.Black, fontWeight = FontWeight.Bold)
+            }
+            androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
+            Text("NOCTY", color = Color(0xFFE4E4E7))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             TitleBarIconButton(onClick = { state.isMinimized = true }) {
                 Icon(Icons.Default.Minimize, "Minimize", tint = Color(0xFFE4E4E7), modifier = Modifier.size(16.dp))
