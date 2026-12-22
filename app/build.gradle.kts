@@ -33,7 +33,7 @@ compose.desktop {
         mainClass = "MainKt"
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb)
-            packageName = "NOCTY Desktop Compose"
+            packageName = "NOCTY"
             packageVersion = "1.0.0"
 
             windows {

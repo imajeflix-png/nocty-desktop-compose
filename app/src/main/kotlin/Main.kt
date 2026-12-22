@@ -2,7 +2,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.window.WindowDraggableArea
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -12,9 +15,23 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import core.state.AppState
 import ui.components.CustomTitleBar
 import ui.screens.DesktopShell
-import core.state.AppState
+
+private val NoctyDarkColors = darkColorScheme(
+    primary = Color.White,
+    onPrimary = Color(0xFF0A0A0E),
+    secondary = Color(0xFFA1A1AA),
+    onSecondary = Color(0xFF0A0A0E),
+    background = Color(0xFF09090D),
+    onBackground = Color.White,
+    surface = Color(0xFF121217),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF1C1C23),
+    onSurfaceVariant = Color(0xFFB4B4BD),
+    outline = Color(0x28FFFFFF)
+)
 
 fun main() = application {
     val appState = remember { AppState() }
@@ -26,12 +43,14 @@ fun main() = application {
         undecorated = true,
         transparent = false
     ) {
-        MaterialTheme {
-            WindowDraggableArea {
-                Box(Modifier.fillMaxSize().background(Color(0xFF09090D))) {
-                    DesktopShell(appState)
-                    Box(Modifier.align(Alignment.TopCenter)) {
-                        CustomTitleBar(windowState, onClose = ::exitApplication)
+        MaterialTheme(colorScheme = NoctyDarkColors) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                WindowDraggableArea {
+                    Box(Modifier.fillMaxSize().background(Color(0xFF09090D))) {
+                        DesktopShell(appState)
+                        Box(Modifier.align(Alignment.TopCenter)) {
+                            CustomTitleBar(windowState, onClose = ::exitApplication)
+                        }
                     }
                 }
             }
