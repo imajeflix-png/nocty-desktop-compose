@@ -7,8 +7,11 @@ data class Track(
     val id: String,
     val title: String,
     val artist: String,
+    val album: String = "",
     val coverUrl: String = "",
-    val durationSec: Int = 0
+    val durationSec: Int = 0,
+    val previewUrl: String = "",
+    val sourceUrl: String = ""
 )
 
 @Serializable

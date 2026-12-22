@@ -1,5 +1,9 @@
 package core.audio
 
+import javafx.application.Platform
+import javafx.scene.media.Media
+import javafx.scene.media.MediaPlayer
+import javafx.util.Duration
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -9,7 +13,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.concurrent.atomic.AtomicLong
 
 enum class AudioStatus { IDLE, BUFFERING, READY, PLAYING, PAUSED, ERROR }
 
@@ -29,87 +32,103 @@ interface AudioEngine {
     fun stop()
 }
 
-class DesktopFallbackAudioEngine(
+class JavaFxAudioEngine(
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.Default)
 ) : AudioEngine {
     private val _positionMs = MutableStateFlow(0L)
     override val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
-
     private val _durationMs = MutableStateFlow(0L)
     override val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
-
     private val _isPlaying = MutableStateFlow(false)
     override val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
-
     private val _isBuffering = MutableStateFlow(false)
     override val isBuffering: StateFlow<Boolean> = _isBuffering.asStateFlow()
-
     private val _status = MutableStateFlow(AudioStatus.IDLE)
     override val status: StateFlow<AudioStatus> = _status.asStateFlow()
-
     private val _volume = MutableStateFlow(0.8f)
     override val volume: StateFlow<Float> = _volume.asStateFlow()
 
-    private var tickerJob: Job? = null
-    private val lastTick = AtomicLong(System.nanoTime())
+    @Volatile private var player: MediaPlayer? = null
+    private var ticker: Job? = null
 
     override fun play(source: String?, durationMs: Long) {
-        tickerJob?.cancel()
-        _durationMs.value = durationMs.coerceAtLeast(1_000L)
-        _positionMs.value = 0L
+        stop()
+        if (source.isNullOrBlank()) {
+            _status.value = AudioStatus.ERROR
+            return
+        }
         _isBuffering.value = true
         _status.value = AudioStatus.BUFFERING
-        scope.launch {
-            delay(120)
-            _isBuffering.value = false
-            _status.value = AudioStatus.PLAYING
-            _isPlaying.value = true
-            startTicker()
+        Platform.runLater {
+            try {
+                val media = Media(source)
+                val nextPlayer = MediaPlayer(media)
+                player = nextPlayer
+                nextPlayer.volume = _volume.value.toDouble()
+                nextPlayer.setOnReady {
+                    val mediaDuration = nextPlayer.media.duration.toMillis()
+                    _durationMs.value = if (mediaDuration.isFinite() && mediaDuration > 0) mediaDuration.toLong() else durationMs
+                    _isBuffering.value = false
+                    _status.value = AudioStatus.READY
+                    nextPlayer.play()
+                }
+                nextPlayer.setOnPlaying {
+                    _isPlaying.value = true
+                    _status.value = AudioStatus.PLAYING
+                    startTicker()
+                }
+                nextPlayer.setOnPaused {
+                    _isPlaying.value = false
+                    _status.value = AudioStatus.PAUSED
+                }
+                nextPlayer.setOnError {
+                    _isBuffering.value = false
+                    _isPlaying.value = false
+                    _status.value = AudioStatus.ERROR
+                }
+            } catch (_: Throwable) {
+                _isBuffering.value = false
+                _status.value = AudioStatus.ERROR
+            }
         }
     }
 
     override fun pause() {
-        _isPlaying.value = false
-        _status.value = AudioStatus.PAUSED
-        tickerJob?.cancel()
+        Platform.runLater { player?.pause() }
     }
 
     override fun resume() {
-        if (_durationMs.value <= 0L) return
-        _isPlaying.value = true
-        _status.value = AudioStatus.PLAYING
-        startTicker()
+        Platform.runLater { player?.play() }
     }
 
     override fun seek(positionMs: Long) {
-        _positionMs.value = positionMs.coerceIn(0L, _durationMs.value)
+        _positionMs.value = positionMs.coerceAtLeast(0L)
+        Platform.runLater { player?.seek(Duration.millis(positionMs.toDouble())) }
     }
 
     override fun setVolume(value: Float) {
-        _volume.value = value.coerceIn(0f, 1f)
+        val clamped = value.coerceIn(0f, 1f)
+        _volume.value = clamped
+        Platform.runLater { player?.volume = clamped.toDouble() }
     }
 
     override fun stop() {
-        tickerJob?.cancel()
+        ticker?.cancel()
+        Platform.runLater {
+            player?.stop()
+            player?.dispose()
+            player = null
+        }
         _isPlaying.value = false
         _positionMs.value = 0L
-        _status.value = AudioStatus.IDLE
     }
 
     private fun startTicker() {
-        tickerJob?.cancel()
-        tickerJob = scope.launch {
-            lastTick.set(System.nanoTime())
+        ticker?.cancel()
+        ticker = scope.launch {
             while (isActive && _isPlaying.value) {
-                val now = System.nanoTime()
-                val elapsed = ((now - lastTick.getAndSet(now)) / 1_000_000L).coerceAtLeast(0L)
-                val next = (_positionMs.value + elapsed).coerceAtMost(_durationMs.value)
-                _positionMs.value = next
-                if (next >= _durationMs.value) {
-                    _isPlaying.value = false
-                    _status.value = AudioStatus.READY
-                    break
-                }
+                val current = player?.currentTime?.toMillis()
+                if (current != null && current.isFinite()) _positionMs.value = current.toLong()
                 delay(250)
             }
         }

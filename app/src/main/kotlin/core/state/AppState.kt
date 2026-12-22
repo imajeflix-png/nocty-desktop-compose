@@ -1,6 +1,6 @@
 package core.state
 
-import core.audio.DesktopFallbackAudioEngine
+import core.audio.JavaFxAudioEngine
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import core.data.NoctySettings
 import core.data.Track
 import core.data.LyricLine
+import core.data.RealCatalogRepository
 
 class AppState {
     var settings by mutableStateOf(NoctySettings())
@@ -29,7 +30,8 @@ class AppState {
     var shuffleEnabled by mutableStateOf(false)
         private set
 
-    val audioEngine = DesktopFallbackAudioEngine(CoroutineScope(Dispatchers.Default))
+    val audioEngine = JavaFxAudioEngine(CoroutineScope(Dispatchers.Default))
+    val catalogRepository = RealCatalogRepository()
     private val scope = CoroutineScope(Dispatchers.Default)
 
     init {
@@ -82,7 +84,7 @@ class AppState {
     fun playTrack(track: Track) {
         activeTrack = track
         val duration = (track.durationSec.takeIf { it > 0 } ?: 180) * 1000L
-        audioEngine.play(track.id, duration)
+        audioEngine.play(track.sourceUrl.ifBlank { track.previewUrl }.ifBlank { null }, duration)
     }
 
     fun togglePlay() {

@@ -63,50 +63,33 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.layout.ContentScale
+import coil3.compose.AsyncImage
 import core.data.LyricLine
 import core.data.Track
-import core.data.parseLrc
 import core.state.AppState
 import ui.theme.LiquidGlassSpec
 import ui.theme.liquidGlass
 
-private data class DemoAlbum(val title: String, val artist: String, val year: String)
-
-private val demoTracks = listOf(
-    Track("everything-u-are", "everything u are", "Hindia", durationSec = 226),
-    Track("teh-hijau", "Teh Hijau", "Tulus", durationSec = 206),
-    Track("di-akhir-perang", "Di Akhir Perang", "Nadin Amizah", durationSec = 248),
-    Track("lebih-beruntung-sedikit", "Lebih Beruntung Sedikit", "Bernadya", durationSec = 238),
-    Track("cincin", "Cincin", "Hindia", durationSec = 214),
-    Track("jatuh-suka", "Jatuh Suka", "Tulus", durationSec = 231)
-)
-
-private val demoAlbums = listOf(
-    DemoAlbum("Doves: '25 on Blank Canvas...", "Hindia", "2025"),
-    DemoAlbum("Teh Hijau", "Tulus", "2023"),
-    DemoAlbum("Untuk Dunia, Cinta, dan...", "Nadin Amizah", "2023"),
-    DemoAlbum("Lebih Beruntung Sedikit", "Bernadya", "2024")
-)
-
-private val demoLrc = """
-    [00:08.00]Langit malam menunggu
-    [00:24.00]Satu cerita yang belum selesai
-    [00:42.00]Segala hal yang kita simpan
-    [01:03.00]Jadi lebih dekat dari tadi
-    [01:24.00]Tetaplah di sini sebentar
-""".trimIndent()
+private data class DemoAlbum(val title: String, val artist: String, val year: String, val coverUrl: String = "")
 
 @Composable
 fun DesktopShell(appState: AppState) {
     var showSettings by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var rightPanelOpen by remember { mutableStateOf(true) }
+    var realTracks by remember { mutableStateOf(listOf<Track>()) }
 
     LaunchedEffect(Unit) {
-        if (appState.queue.isEmpty() && appState.activeTrack == null && appState.lyrics.isEmpty()) {
-            appState.replaceQueue(demoTracks)
-            appState.lyrics = parseLrc(demoLrc)
-            appState.playTrack(demoTracks.first())
+        if (realTracks.isEmpty()) {
+            val found = runCatching { appState.catalogRepository.search("Hindia Tulus Nadin Amizah Bernadya") }.getOrDefault(emptyList())
+            realTracks = found
+            if (found.isNotEmpty()) {
+                appState.replaceQueue(found)
+                appState.playTrack(found.first())
+                appState.lyrics = runCatching { appState.catalogRepository.fetchLyrics(found.first()) }.getOrDefault(emptyList())
+            }
         }
     }
 
@@ -122,7 +105,7 @@ fun DesktopShell(appState: AppState) {
     Box(Modifier.fillMaxSize().background(Color(0xFF09090D)).padding(top = 40.dp)) {
         Row(Modifier.fillMaxSize().padding(start = 10.dp, end = 10.dp, bottom = 10.dp)) {
             Sidebar(appState, onSettings = { showSettings = true })
-            CenterFeed(appState, onOpenLyrics = { showLyrics = true })
+            CenterFeed(appState, realTracks, onOpenLyrics = { showLyrics = true })
             if (rightPanelOpen) {
                 RightPanel(appState, onClose = { rightPanelOpen = false }, onOpenLyrics = { showLyrics = true })
             }
@@ -201,7 +184,7 @@ private fun PlaylistRow(icon: androidx.compose.ui.graphics.vector.ImageVector, l
 }
 
 @Composable
-private fun RowScope.CenterFeed(appState: AppState, onOpenLyrics: () -> Unit) {
+private fun RowScope.CenterFeed(appState: AppState, tracks: List<Track>, onOpenLyrics: () -> Unit) {
     val moods = listOf("Santai", "Fokus", "Galau", "Energi", "Malam", "Indie")
     Column(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 10.dp)) {
         Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -236,7 +219,7 @@ private fun RowScope.CenterFeed(appState: AppState, onOpenLyrics: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(demoTracks.take(6), key = { it.id }) { track ->
+                items(tracks.take(6), key = { it.id }) { track ->
                     TrackCard(track, appState.activeTrack?.id == track.id) { appState.playTrack(track) }
                 }
             }
@@ -249,8 +232,8 @@ private fun RowScope.CenterFeed(appState: AppState, onOpenLyrics: () -> Unit) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(demoAlbums) { album ->
-                    AlbumCard(album)
+                items(tracks.distinctBy { it.album }.take(4)) { track ->
+                    AlbumCard(DemoAlbum(track.album.ifBlank { track.title }, track.artist, "", track.coverUrl))
                 }
             }
         }
@@ -266,7 +249,7 @@ private fun TrackCard(track: Track, active: Boolean, onClick: () -> Unit) {
             .clickable(onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)).background(coverBrush(track.id)))
+        RemoteCover(track.coverUrl, Modifier.size(52.dp).clip(RoundedCornerShape(12.dp)))
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(track.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -278,7 +261,7 @@ private fun TrackCard(track: Track, active: Boolean, onClick: () -> Unit) {
 @Composable
 private fun AlbumCard(album: DemoAlbum) {
     Column(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(15.dp)).background(coverBrush(album.title)))
+        RemoteCover(album.coverUrl, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(15.dp)))
         Spacer(Modifier.height(6.dp))
         Text(album.title, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text("${album.artist} • ${album.year}", color = Color.White.copy(alpha = 0.52f), fontSize = 10.sp)
@@ -286,14 +269,16 @@ private fun AlbumCard(album: DemoAlbum) {
 }
 
 private fun coverBrush(seed: String): Brush {
-    val index = seed.hashCode().and(0x7fffffff)
-    val colors = listOf(
-        listOf(Color(0xFF9AA6B2), Color(0xFF343842)),
-        listOf(Color(0xFFBCCB45), Color(0xFF30321F)),
-        listOf(Color(0xFFBFC6C8), Color(0xFF64676A)),
-        listOf(Color(0xFF87B8CF), Color(0xFF2D4651))
-    )
-    return Brush.linearGradient(colors[index % colors.size])
+    return Brush.linearGradient(listOf(Color(0xFF1A1A22), Color(0xFF1A1A22)))
+}
+
+@Composable
+private fun RemoteCover(url: String, modifier: Modifier) {
+    if (url.isBlank()) {
+        Box(modifier.background(coverBrush(url)))
+    } else {
+        AsyncImage(model = url, contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+    }
 }
 
 @Composable
@@ -311,7 +296,7 @@ private fun RightPanel(appState: AppState, onClose: () -> Unit, onOpenLyrics: ()
             }
         }
         Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(18.dp)).background(coverBrush(appState.activeTrack?.id ?: "")))
+        RemoteCover(appState.activeTrack?.coverUrl.orEmpty(), Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(18.dp)))
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -341,7 +326,7 @@ private fun RightPanel(appState: AppState, onClose: () -> Unit, onOpenLyrics: ()
                     .clickable { appState.playTrack(track) }.padding(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).background(coverBrush(track.id)))
+                RemoteCover(track.coverUrl, Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)))
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(track.title, color = Color.White, fontSize = 11.sp, maxLines = 1)
@@ -364,7 +349,7 @@ private fun FloatingPlayer(appState: AppState, rightPanelOpen: Boolean, onToggle
                 .padding(horizontal = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)).background(coverBrush(appState.activeTrack?.id ?: "")))
+            RemoteCover(appState.activeTrack?.coverUrl.orEmpty(), Modifier.size(46.dp).clip(RoundedCornerShape(12.dp)))
             Spacer(Modifier.width(9.dp))
             Column(Modifier.width(160.dp)) {
                 Text(appState.activeTrack?.title ?: "Belum ada lagu", color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

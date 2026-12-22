@@ -26,6 +26,18 @@ dependencies {
 
     implementation("net.java.dev.jna:jna:5.17.0")
     implementation("net.java.dev.jna:jna-platform:5.17.0")
+
+    val javafxClassifier = when {
+        System.getProperty("os.name").contains("win", ignoreCase = true) -> "win"
+        System.getProperty("os.name").contains("mac", ignoreCase = true) -> "mac"
+        else -> "linux"
+    }
+    implementation("org.openjfx:javafx-base:21.0.7:$javafxClassifier")
+    implementation("org.openjfx:javafx-graphics:21.0.7:$javafxClassifier")
+    implementation("org.openjfx:javafx-media:21.0.7:$javafxClassifier")
+
+    implementation("io.coil-kt.coil3:coil-compose:3.1.0")
+    implementation("io.coil-kt.coil3:coil-network-ktor3:3.1.0")
 }
 
 compose.desktop {
