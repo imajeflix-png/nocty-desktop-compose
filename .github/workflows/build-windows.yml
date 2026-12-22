@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
@@ -25,11 +28,12 @@ jobs:
       - name: Build & Package Windows (.msi / .exe)
         run: .\gradlew.bat :app:packageMsi :app:packageExe --no-daemon
 
-      - name: Upload Windows Installers
-        uses: actions/upload-artifact@v4
+      - name: Upload ke GitHub Releases (Langsung .exe & .msi tanpa zip)
+        uses: softprops/action-gh-release@v2
         with:
-          name: NOCTY-Desktop-Windows
-          path: |
+          tag_name: latest-windows
+          name: NOCTY Desktop Windows (Latest Build)
+          make_latest: "true"
+          files: |
             app/build/compose/binaries/main/msi/*.msi
             app/build/compose/binaries/main/exe/*.exe
-          if-no-files-found: warn
